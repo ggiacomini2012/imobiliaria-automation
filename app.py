@@ -7,19 +7,27 @@ from werkzeug.utils import secure_filename
 
 print("\n=== EXECUTANDO: app.py ===\n")
 
-app = Flask(__name__)
-
 # Define paths relative to this app.py file
-base_dir = os.path.dirname(__file__)
-# Original paths
-single_send_script_path_win = os.path.join(base_dir, 'modules', 'send-browser2app', 'send-back.py')
-bulk_send_script_path_win = os.path.join(base_dir, 'codigo-final', 'bulk_sender.py')
-focus_script_path = os.path.join(base_dir, 'focus_whatsapp.py') # Mantém, pois bulk_sender.py (Win) o chama
-send_image_gui_script_path_win = os.path.join(base_dir, 'send_image_gui.py') # Mantém, pois bulk_sender.py (Win) o chama
-# macOS specific paths
-single_send_script_path_mac = os.path.join(base_dir, 'modules', 'send-browser2app', 'send-back_mac.py')
-bulk_send_script_path_mac = os.path.join(base_dir, 'codigo-final', 'bulk_sender_mac.py')
-# Note: send_image_gui_mac.py é chamado DENTRO de bulk_sender_mac.py, então não precisamos de um path direto aqui
+base_dir = os.path.dirname(os.path.abspath(__file__))
+
+# Configure Flask to look for templates and static files in the 'web' directory
+app = Flask(__name__, 
+            template_folder=os.path.join(base_dir, 'web', 'templates'),
+            static_folder=os.path.join(base_dir, 'web', 'static'))
+
+# Updated paths for the new structure
+# Note: 'modules' folder was kept, but we should check if we still need it. 
+# Assuming we are migrating to 'automation' folder for main scripts.
+
+# Windows Paths
+single_send_script_path_win = os.path.join(base_dir, 'modules', 'send-browser2app', 'send-back.py') # Legacy path
+bulk_send_script_path_win = os.path.join(base_dir, 'automation', 'bulk_sender.py')
+focus_script_path = os.path.join(base_dir, 'automation', 'focus_whatsapp.py')
+send_image_gui_script_path_win = os.path.join(base_dir, 'automation', 'send_image_gui.py')
+
+# macOS Paths
+single_send_script_path_mac = os.path.join(base_dir, 'modules', 'send-browser2app', 'send-back_mac.py') # Legacy path
+bulk_send_script_path_mac = os.path.join(base_dir, 'automation', 'bulk_sender_mac.py')
 
 # Define upload folder path
 UPLOAD_FOLDER = os.path.join(base_dir, 'uploads')
@@ -139,12 +147,17 @@ def send_messages():
                 
         # Run the command
         try:
+            # Set PYTHONPATH to include the project root so scripts can import from 'automation', 'data', etc.
+            env = os.environ.copy()
+            env['PYTHONPATH'] = base_dir + os.pathsep + env.get('PYTHONPATH', '')
+            
             process = subprocess.Popen(cmd, 
                                     stdout=subprocess.PIPE, 
                                     stderr=subprocess.PIPE,
                                     text=True,
                                     encoding='utf-8',
-                                    errors='replace')
+                                    errors='replace',
+                                    env=env) # Pass the modified environment
             stdout, stderr = process.communicate()
             
             print("Process output:")
@@ -228,12 +241,12 @@ def trigger_focus():
 @app.route('/clear-log', methods=['POST'])
 def clear_log():
     try:
-        # Ensure the codigo-final directory exists
-        codigo_final_dir = os.path.join(base_dir, 'codigo-final')
-        os.makedirs(codigo_final_dir, exist_ok=True)
+        # Ensure the data directory exists (updated from codigo-final)
+        data_dir = os.path.join(base_dir, 'data')
+        os.makedirs(data_dir, exist_ok=True)
         
-        # Define log file path
-        log_file_path = os.path.join(codigo_final_dir, 'sent_log.txt')
+        # Define log file path (updated path)
+        log_file_path = os.path.join(data_dir, 'sent_log.txt')
         print(f"Attempting to clear log file: {log_file_path}")
         
         # Create empty file if it doesn't exist
@@ -273,4 +286,4 @@ if __name__ == '__main__':
         port=5000, 
         debug=True,
         use_reloader=False  # Disable reloader to avoid termios issues
-    ) 
+    )
